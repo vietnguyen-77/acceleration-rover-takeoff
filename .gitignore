@@ -1,0 +1,15 @@
+# ROS 2 workspace build output
+ros2_ws/build/
+ros2_ws/install/
+ros2_ws/log/
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+# compiled firmware
+*.bin
+*.elf
