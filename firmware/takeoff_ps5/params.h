@@ -14,3 +14,10 @@ void defaultParams(); // default
 void loadParams(); // default then whatever was saved
 bool saveParams(); // write the settings to flash
 bool paramFlag(float v); // 0/1 settings: true when >=0.5
+
+// function that receives one line of reply text
+typedef void (*Reply)(const char* line, void* ctx);
+
+// run one typed cmd: name = value | name | dump | save | load | defaults | help
+void handleCommand(const char* line, Reply reply, void* ctx);
+
