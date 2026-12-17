@@ -11,6 +11,7 @@ void setup() {
 
   Serial.begin(115200);
   delay(200);
+  loadParams();
   Serial.printf("Param has %u settings\n", (unsigned)(sizeof(Params) / sizeof(float)));
   Serial.println("\nTakeoff rover: skeleton build");
   Serial.printf("Motors: ENA=%d IN1=%d IN2=%d IN3=%d IN4=%d ENB=%d\n",
