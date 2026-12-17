@@ -3,10 +3,14 @@
 #include <Arduino.h>
 
 struct Params {
-    #define PARAM(name, def, lo, hi, help) float name;
+    #define PARAM(name, def, lo, hi, help) float name; // find n replace
     #include "params_table.h"
     #undef PARAM
 };
 
 extern Params tune; // one copy everything reads
 
+void defaultParams(); // default
+void loadParams(); // default then whatever was saved
+bool saveParams(); // write the settings to flash
+bool paramFlag(float v); // 0/1 settings: true when >=0.5
