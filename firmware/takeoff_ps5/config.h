@@ -1,7 +1,7 @@
 #pragma once
 
 // compile settings for Takeoff Rover
-
+#include "params.h"
 #include <Arduino.h>
 
 // motor driver
@@ -33,6 +33,11 @@ constexpr int CH_MOTOR_B = 1;
 constexpr int CH_BASE    = 2;
 constexpr int CH_ELBOW   = 3;
 constexpr int CH_CLAW    = 4;
+
+constexpr int MOTOR_PWM_FREQ = 1000;   // Hz; the L298N switches slowly
+constexpr int MOTOR_PWM_BITS = 8;      // duty 0..255 (min_duty/max_duty use this scale)
+constexpr int SERVO_PWM_FREQ = 50;     // 20 ms frame
+constexpr int SERVO_PWM_BITS = 14;     // about 1.2 us per step
 
 // Timing
 constexpr uint32_t CONTROL_PERIOD_MS = 10;   // drive + arm update: 100 Hz
