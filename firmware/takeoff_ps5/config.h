@@ -1,7 +1,6 @@
 #pragma once
 
 // compile settings for Takeoff Rover
-#include "params.h"
 #include <Arduino.h>
 
 // motor driver
@@ -26,8 +25,7 @@ constexpr int ELBOW_US_MAX = 2500;
 constexpr int CLAW_US_MIN  = 500;
 constexpr int CLAW_US_MAX  = 2400;
 
-// PWM (LEDC)
-// Channels 0/1 share the motor timer; 2/3 and 4 use servo timers.
+// ESP32 Servo library picks real LEDC timers and channels
 constexpr int CH_MOTOR_A = 0;
 constexpr int CH_MOTOR_B = 1;
 constexpr int CH_BASE    = 2;
