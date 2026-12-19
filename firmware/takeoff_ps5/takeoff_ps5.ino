@@ -1,6 +1,8 @@
 #include "config.h"
 #include "params.h"
+#include "drive.h"
 
+Drive drive;
 
 // print reply line to Serial monitor
 void serialReply(const char* line, void* ctx) {
@@ -27,15 +29,16 @@ void serialTuning() {
 
 
 void setup() {   
-  const int motorPins[] = {PIN_ENA, PIN_IN1, PIN_IN2, PIN_IN3, PIN_IN4, PIN_ENB};
-  for (int p : motorPins) {
-    pinMode(p, OUTPUT);
-    digitalWrite(p, LOW);
-  }
+  bool ok = drive.begin();
 
   Serial.begin(115200);
   delay(200);
   loadParams();
+
+  if (!ok) {
+    Serial.println("WARNING, Motor setup failed");
+  }
+  
   Serial.println("Type 'help' here for tuning commands");
   Serial.println("\nTakeoff rover: skeleton build");
   Serial.printf("Motors: ENA=%d IN1=%d IN2=%d IN3=%d IN4=%d ENB=%d\n",
