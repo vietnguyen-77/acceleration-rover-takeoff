@@ -3,6 +3,7 @@
 #include "drive.h"
 
 Drive drive;
+uint32_t lastTick = 0;   // millis() at the last control update
 
 // print reply line to Serial monitor
 void serialReply(const char* line, void* ctx) {
@@ -45,8 +46,18 @@ void setup() {
                 PIN_ENA, PIN_IN1, PIN_IN2, PIN_IN3, PIN_IN4, PIN_ENB);
   Serial.printf("Servos: base=%d elbow=%d claw=%d\n",
                 PIN_SERVO_BASE, PIN_SERVO_ELBOW, PIN_SERVO_CLAW);
+
+  lastTick = millis();
 }
 
 void loop() {
   serialTuning();
+
+  // every CONTROL_PERIOD_MS (10 ms = 100 times a second), without delay()
+  uint32_t now = millis();
+  if (now - lastTick >= CONTROL_PERIOD_MS) {
+    float dt = fminf((now - lastTick) / 1000.0f, 0.05f);   // seconds, capped after a long pause
+    lastTick = now;
+    drive.update(0.0f, 0.0f, dt);   // no controller yet: sticks centred
+}
 }

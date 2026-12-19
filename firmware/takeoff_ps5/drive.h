@@ -7,7 +7,7 @@ class Drive {
     bool begin(); 
 
     // fwd and steer are -1..1 (+fwd = forward, +steer = right), call every control tick
-    void update(float fwd, float steer);
+    void update(float fwd, float steer, float dt);
 
     float left () const { // last left
         return outL;
@@ -19,6 +19,8 @@ class Drive {
 private:
     float outL = 0;
     float outR = 0;
+    float fwdOut = 0;
+    float turnOut = 0;
 
     void applySide(bool leftSide, float value);
 };

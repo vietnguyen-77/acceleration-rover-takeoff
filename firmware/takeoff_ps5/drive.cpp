@@ -5,6 +5,26 @@
 
 static const uint32_t MAX_DUTY = (1u << MOTOR_PWM_BITS) - 1;   // 255 with 8 bits
 
+static float expo (float x, float e) {
+    return (1.0f - e) * x + e * x * x * x;
+}
+
+static float ramp (float cur, float target, float up, float down, float dt) {
+    bool growing = fabsf(target) > fabsf(cur) && target * cur >=0;
+    float rate; 
+    if (growing) {
+        rate = up;
+    } else {
+        rate = down;
+    }
+    float step = rate * dt;
+    if (target > cur) {
+        return fminf(cur + step, target);
+    }
+    return fmaxf(cur - step, target);
+}
+
+
 bool Drive::begin() {
     const int dirPins[] = {PIN_IN1, PIN_IN2, PIN_IN3, PIN_IN4};
     for (int p : dirPins) {
@@ -16,21 +36,38 @@ bool Drive::begin() {
     return ok;
 }
 
-void Drive::update(float fwd, float steer) {
-    // mix: steering right speeds up the left side and slows the right side
-    // AKA skid-steering
-    float l = fwd + steer;
-    float r = fwd - steer;
+void Drive::update(float fwd, float steer, float dt) {
+   // stick feel, expo curve, scale to top speed and turn strength
+   float fwdTarget = expo(fwd, tune.throttle_expo) * tune.max_speed;
 
-    // keep both inside -1..1 without changing their ratio
-    float biggest = fmaxf(1.0f, fmaxf(fabsf(l), fabsf(r)));
-    l = l / biggest;
-    r = r / biggest;
+   // less steering the faster you go, hs_turn at full speed
+   float speedFactor = 1.0f - (1.0f - tune.hs_turn) * fminf(fabsf(fwdOut), 1.0f);
+   float turnTarget = expo(steer, tune.steer_expo) * tune.turn_rate * speedFactor;
 
-    outL = l;
-    outR = r;
-    applySide(true, outL);
-    applySide(false, outR);
+   // ramps, move gradually towards target
+   fwdOut = ramp(fwdOut, fwdTarget, tune.accel, tune.decel, dt);
+   turnOut = ramp(turnOut, turnTarget, tune.turn_accel, tune.turn_decel, dt);
+
+   // mix: steering right speeds up the left side and slows the right side
+   float l = fwdOut + turnOut;
+   float r = fwdOut - turnOut;
+
+   // keep both inside -1..1 without changing their ratio
+   float biggest = fmaxf(1.0f, fmaxf(fabsf(l), fabsf(r)));
+   l = l / biggest;
+   r = r / biggest;
+
+   // slow one side a little so rover drives straight
+   if (tune.trim > 0) {
+    l = l * (1.0f - tune.trim);
+   } else {
+    r = r * (1.0f + tune.trim);
+   }
+
+   outL = l;
+   outR = r;
+   applySide(true, outL);
+   applySide(false, outR);
 }
 
 void Drive::applySide(bool leftSide, float value) {
