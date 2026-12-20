@@ -58,6 +58,6 @@ void loop() {
   if (now - lastTick >= CONTROL_PERIOD_MS) {
     float dt = fminf((now - lastTick) / 1000.0f, 0.05f);   // seconds, capped after a long pause
     lastTick = now;
-    drive.update(0.0f, 0.0f, dt);   // no controller yet: sticks centred
+    drive.update(0.0f, 0.0f, false, dt, now);   // no controller yet: sticks centred, accuracy off   // no controller yet: sticks centred
 }
 }

@@ -36,17 +36,32 @@ bool Drive::begin() {
     return ok;
 }
 
-void Drive::update(float fwd, float steer, float dt) {
-   // stick feel, expo curve, scale to top speed and turn strength
-   float fwdTarget = expo(fwd, tune.throttle_expo) * tune.max_speed;
+void Drive::update(float fwd, float steer, bool accuracy, float dt, uint32_t now) {
+   
+   nowMs = now;
+   slow = accuracy;
+   
+    float topSpeed;
+    float turnStrength;
+
+    if (accuracy) {
+        topSpeed = tune.acc_drive;
+        turnStrength = tune.acc_steer;
+    } else {
+        topSpeed = tune.max_speed;
+        turnStrength = tune.turn_rate;
+    }
+
+    // stick feel, expo curve, scale to top speed and turn strength
+   float fwdTarget = expo(fwd, tune.throttle_expo) * topSpeed; // speed we want
 
    // less steering the faster you go, hs_turn at full speed
-   float speedFactor = 1.0f - (1.0f - tune.hs_turn) * fminf(fabsf(fwdOut), 1.0f);
-   float turnTarget = expo(steer, tune.steer_expo) * tune.turn_rate * speedFactor;
+   float speedFactor = 1.0f - (1.0f - tune.hs_turn) * fminf(fabsf(fwdOut), 1.0f); // turning amount scaled with speed
+   float turnTarget = expo(steer, tune.steer_expo) * turnStrength * speedFactor;  // how hard to turn right now
 
    // ramps, move gradually towards target
-   fwdOut = ramp(fwdOut, fwdTarget, tune.accel, tune.decel, dt);
-   turnOut = ramp(turnOut, turnTarget, tune.turn_accel, tune.turn_decel, dt);
+   fwdOut = ramp(fwdOut, fwdTarget, tune.accel, tune.decel, dt); // speed now
+   turnOut = ramp(turnOut, turnTarget, tune.turn_accel, tune.turn_decel, dt); 
 
    // mix: steering right speeds up the left side and slows the right side
    float l = fwdOut + turnOut;
@@ -101,22 +116,41 @@ void Drive::applySide(bool leftSide, float value) {
         motorPwmWrite(m, 0);
         digitalWrite(in1, LOW);
         digitalWrite(in2, LOW);
+        lastDir[m] = 0;
         return;
     }
     // direction
+    int8_t dir;
     if (value > 0) {
         digitalWrite(in1, HIGH);
         digitalWrite(in2, LOW);
+        dir = 1;
     } else {
         digitalWrite(in1, LOW);
         digitalWrite(in2, HIGH);
+        dir = -1;
+    }
+    // just started or reversed: start a kick
+    if (dir != lastDir[m]) {
+        lastDir[m] = dir;
+        kickUntil[m] = nowMs + (uint32_t)tune.acc_kick_ms;
     }
 
-    // power with deadband, locked between 150 - 255
-    float lo = tune.min_duty; 
+    // power with deadband
+    float lo;
+    if (slow) {
+        lo = fminf(tune.acc_min_duty, tune.min_duty);
+    } else {
+        lo = tune.min_duty;
+    }
     float hi = fmaxf(tune.max_duty, lo);
     float amount = fminf(fabsf(value), 1.0f);
     long duty = lroundf(lo + amount * (hi - lo));
+    // during the kick, push at least min_duty
+    bool kicking = (int32_t)(nowMs - kickUntil[m]) < 0;
+    if (slow && kicking && duty < (long)tune.min_duty) {
+        duty = (long)tune.min_duty;
+    }
     motorPwmWrite(m, (uint32_t)constrain(duty, 0L, (long)MAX_DUTY)); // clamp & send
 }
 
