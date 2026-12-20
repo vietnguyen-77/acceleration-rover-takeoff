@@ -36,7 +36,7 @@ bool Drive::begin() {
     return ok;
 }
 
-void Drive::update(float fwd, float steer, bool accuracy, float dt, uint32_t now) {
+void Drive::update(float fwd, float steer, bool accuracy, float cap, float dt, uint32_t now) {
    
    nowMs = now;
    slow = accuracy;
@@ -79,8 +79,9 @@ void Drive::update(float fwd, float steer, bool accuracy, float dt, uint32_t now
     r = r * (1.0f + tune.trim);
    }
 
-   outL = l;
-   outR = r;
+   // never more than cap (0 while the base or elbow moves)
+   outL = fmaxf(-cap, fminf(cap, l));
+   outR = fmaxf(-cap, fminf(cap, r));
    applySide(true, outL);
    applySide(false, outR);
 }

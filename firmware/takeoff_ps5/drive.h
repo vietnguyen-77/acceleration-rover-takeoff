@@ -7,7 +7,8 @@ class Drive {
     bool begin(); 
 
     // fwd and steer are -1..1 (+fwd = forward, +steer = right), call every control tick
-    void update(float fwd, float steer, bool accuracy, float dt, uint32_t now);
+    // cap limits each side's power (used while an arm servo moves)
+    void update(float fwd, float steer, bool accuracy, float cap, float dt, uint32_t now);
 
     float left () const { // last left
         return outL;

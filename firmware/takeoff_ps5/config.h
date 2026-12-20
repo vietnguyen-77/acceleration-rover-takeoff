@@ -37,5 +37,11 @@ constexpr int MOTOR_PWM_BITS = 8;      // duty 0..255 (min_duty/max_duty use thi
 constexpr int SERVO_PWM_FREQ = 50;     // 20 ms frame
 constexpr int SERVO_PWM_BITS = 14;     // about 1.2 us per step
 
+// Arm power protection
+constexpr float BIG_SERVO_MAX_DPS = 45.0f; // base and elbow never faster than this (deg/s)
+constexpr float BIG_SERVO_RAMP_S = 0.4f;  // base and elbow ease in over at least this long
+constexpr bool BIG_SERVO_STOPS_WHEELS = true; // wheels pause while the base or elbow moves
+constexpr uint32_t BOOT_SERVO_GAP_MS = 600; // startup: time between servos
+
 // Timing
 constexpr uint32_t CONTROL_PERIOD_MS = 10;   // drive + arm update: 100 Hz

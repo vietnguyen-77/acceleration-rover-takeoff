@@ -5,6 +5,7 @@
 #include "drive.h"
 
 Drive drive;
+Arm arm;
 ControllerPtr pad = nullptr;   // the paired controller, or nullptr if none
 PadState ps; // latest controller report
 PadState prev;   // the report before it (to spot button presses)
@@ -13,6 +14,7 @@ bool accuracy = false;  // slow crawl mode (Triangle)
 uint32_t lastReport = 0;  // millis() of the last controller report
 uint32_t lastTick = 0;  // millis() at the last control update
 uint32_t lastColor = 0xFFFFFFFF;  // last light bar colour sent (none yet)
+bool wasArmMoving = false;  // arm moved on the last tick
 
 // print reply line to Serial monitor
 void serialReply(const char* line, void* ctx) {
@@ -70,12 +72,14 @@ void onDisconnect(ControllerPtr ctl) {
   }
   pad = nullptr;
   armed = false;
+  arm.cancelPreset();
   BP32.enableNewBluetoothConnections(true);    // let it pair again without resetting the ESP32
   Serial.println("Controller disconnected. Wheels stopped. Press PS to reconnect.");
 }
 
 void disarm(const char* reason) {
   armed = false;
+  arm.cancelPreset();
   buzz(300, 255, 255);
   Serial.printf("%s: stopped. Let go of everything to re-arm.\n", reason);
 }
@@ -96,14 +100,45 @@ void readPad() {
   prev = ps;
   ps.steer = stick(pad->axisX());
   ps.fwd = -stick(pad->axisY());   // stick up is negative, so flip it
-  ps.rx = stick(pad->axisRX());
+    ps.rx = stick(pad->axisRX());
+  if (paramFlag(tune.invert_base)) {
+    ps.rx = -ps.rx;
+  }
   ps.ry = -stick(pad->axisRY());
+  if (paramFlag(tune.invert_elbow)) {
+    ps.ry = -ps.ry;
+  }
   ps.r1 = pad->r1();
   ps.l1 = pad->l1();
   ps.triangle = pad->y();  // Bluepad32 uses Xbox names: y = Triangle
   ps.circle = pad->b();  // b = Circle
   ps.dpad = pad->dpad();
   ps.modifier = (pad->miscButtons() & (MISC_BUTTON_SELECT | MISC_BUTTON_START)) != 0;
+}
+
+// Options/Create + D-pad: store the arm's current pose as that preset, and save it
+void teachPreset(uint8_t pressed) {
+  const char* name = nullptr;
+  if (pressed & DPAD_UP) {
+    tune.lift_elbow = arm.elbow();
+    name = "lift_elbow";
+  } else if (pressed & DPAD_DOWN) {
+    tune.grab_elbow = arm.elbow();
+    name = "grab_elbow";
+  } else if (pressed & DPAD_LEFT) {
+    tune.stow_elbow = arm.elbow();
+    tune.stow_base = arm.base();
+    name = "stow_elbow";
+  }
+  if (name == nullptr) {
+    return;   // some other D-pad button
+  }
+  bool ok = saveParams();
+  buzz(250, 200, 0);
+  Serial.printf("Preset taught: base %.1f, elbow %.1f (%s)\n", arm.base(), arm.elbow(), name);
+  if (!ok) {
+    Serial.println("SAVE FAILED");
+  }
 }
 
 void handleButtons() {
@@ -123,6 +158,20 @@ void handleButtons() {
       Serial.println("Accuracy mode off");
     }
   }
+    uint8_t pressed = ps.dpad & ~prev.dpad;   // D-pad buttons that just went down
+  if (pressed) {
+    if (ps.modifier) {
+      teachPreset(pressed);
+    } else if (armed) {
+      if (pressed & DPAD_UP) {
+        arm.startPreset(Preset::Lift);
+      } else if (pressed & DPAD_DOWN) {
+        arm.startPreset(Preset::Grab);
+      } else if (pressed & DPAD_LEFT) {
+        arm.startPreset(Preset::Stow);
+      }
+    }
+  }
   if (!armed && ps.neutral()) {  // everything let go: safe to arm
     armed = true;
     buzz(80, 0, 160);
@@ -132,13 +181,34 @@ void handleButtons() {
 
 // Control (100hz) 
 void control(float dt, uint32_t now) {
+  ArmInput ai;
   float fwd = 0;
   float steer = 0;
   if (armed) {
     fwd = ps.fwd;
     steer = ps.steer;
+    ai.rx = ps.rx;
+    ai.ry = ps.ry;
+    ai.clawClose = ps.r1;
+    ai.clawOpen = ps.l1;
   }
-  drive.update(fwd, steer, accuracy, dt, now);
+  bool armMoving = armed && arm.update(ai, accuracy, dt);
+
+  // wheels and big servos never pull current at the same moment (see config.h)
+  float cap = 1.0f;
+  if (armMoving) {
+    if (BIG_SERVO_STOPS_WHEELS && arm.bigServoMoving()) {
+      cap = 0.0f;
+    } else {
+      cap = tune.servo_cap;
+    }
+  }
+  drive.update(fwd, steer, accuracy, cap, dt, now);
+
+  if (wasArmMoving && !armMoving) {   // handy while setting limits and presets
+    Serial.printf("Arm at base %.1f, elbow %.1f, claw %.1f\n", arm.base(), arm.elbow(), arm.claw());
+  }
+  wasArmMoving = armMoving;
 }
 
 
@@ -167,9 +237,10 @@ void setup() {
   Serial.begin(115200);
   delay(200);
   loadParams();
+  ok = arm.begin(BOOT_SERVO_GAP_MS) && ok;   // servos to the stow pose, one at a time
 
   if (!ok) {
-    Serial.println("WARNING, Motor setup failed");
+    Serial.println("WARNING, Motor or servo setup failed");
   }
 
   BP32.setup(&onConnect, &onDisconnect);
