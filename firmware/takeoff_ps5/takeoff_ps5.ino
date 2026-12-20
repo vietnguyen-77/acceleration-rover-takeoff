@@ -3,6 +3,7 @@
 #include "params.h"
 #include "controls.h"
 #include "drive.h"
+#include "arm.h"
 
 Drive drive;
 Arm arm;
