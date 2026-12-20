@@ -46,7 +46,10 @@ public:
   void cancelPreset() {
     preset = Preset::None;
   }
-
+  Preset activePreset() const {   // the preset running now (None if none)
+    return preset;
+  }
+  static const char* presetName(Preset p);   // "stow", "grab", "lift" or "none"
   float base() const {
     return baseJ.angle;
   }

@@ -2,6 +2,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include "params.h"
+#include "telemetry.h"
 #include <Preferences.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
@@ -176,8 +177,12 @@ void handleCommand(const char* input, Reply reply, void* ctx) {
   } else if (strcmp(line, "defaults") == 0) {
     defaultParams();
     say(reply, ctx, "defaults restored live; send save to keep them");
+  } else if (strcmp(line, "status") == 0) {
+    char buf[200];
+    formatStatus(buf, sizeof buf);
+    say(reply, ctx, "%s", buf);
   } else if (strcmp(line, "help") == 0) {
-    say(reply, ctx, "name=value | name | dump | save | load | defaults | help");
+    say(reply, ctx, "name=value | name | dump | save | load | defaults | status | help");
   } else {
     // just a setting name: show that one setting
     const ParamInfo* p = findParam(line);

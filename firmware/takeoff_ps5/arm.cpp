@@ -86,6 +86,20 @@ bool Arm::begin(uint32_t gapMs) {
   return ok;
 }
 
+// preset as a word, for status messages
+const char* Arm::presetName(Preset p) {
+  switch (p) {
+    case Preset::Stow:
+      return "stow";
+    case Preset::Grab:
+      return "grab";
+    case Preset::Lift:
+      return "lift";
+    default:
+      return "none";
+  }
+}
+
 bool Arm::update(const ArmInput& in, bool accuracy, float dt) {
   bool moved = move(in, accuracy, dt);
   bigMoved = moved && rampJoint != &clawJ;

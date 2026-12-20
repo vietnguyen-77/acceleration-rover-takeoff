@@ -42,6 +42,6 @@ constexpr float BIG_SERVO_MAX_DPS = 45.0f; // base and elbow never faster than t
 constexpr float BIG_SERVO_RAMP_S = 0.4f;  // base and elbow ease in over at least this long
 constexpr bool BIG_SERVO_STOPS_WHEELS = true; // wheels pause while the base or elbow moves
 constexpr uint32_t BOOT_SERVO_GAP_MS = 600; // startup: time between servos
-
+constexpr uint32_t BOOT_SERVO_GAP_AFTER_BROWNOUT_MS = 1500; // ...slower after a power-dip reset
 // Timing
 constexpr uint32_t CONTROL_PERIOD_MS = 10;   // drive + arm update: 100 Hz

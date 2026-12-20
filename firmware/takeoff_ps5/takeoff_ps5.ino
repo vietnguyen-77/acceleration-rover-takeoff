@@ -4,7 +4,7 @@
 #include "controls.h"
 #include "drive.h"
 #include "arm.h"
-
+#include "telemtry.h"
 Drive drive;
 Arm arm;
 ControllerPtr pad = nullptr;   // the paired controller, or nullptr if none
@@ -210,6 +210,18 @@ void control(float dt, uint32_t now) {
     Serial.printf("Arm at base %.1f, elbow %.1f, claw %.1f\n", arm.base(), arm.elbow(), arm.claw());
   }
   wasArmMoving = armMoving;
+
+  // snapshot for the status command 
+  telem.connected = pad != nullptr;
+  telem.armed = armed;
+  telem.accuracy = accuracy;
+  telem.left = drive.left();
+  telem.right = drive.right();
+  telem.base = arm.base();
+  telem.elbow = arm.elbow();
+  telem.claw = arm.claw();
+  telem.preset = Arm::presetName(arm.activePreset());
+}
 }
 
 
@@ -237,8 +249,16 @@ void setup() {
 
   Serial.begin(115200);
   delay(200);
+  telem.resetReason = describeResetReason();
   loadParams();
-  ok = arm.begin(BOOT_SERVO_GAP_MS) && ok;   // servos to the stow pose, one at a time
+
+  // servos to the stow pose, one at a time. After a power-dip reset, slower still,
+  // so the startup jumps don't dip the supply again and reset it in a loop
+  uint32_t servoGap = BOOT_SERVO_GAP_MS;
+  if (strcmp(telem.resetReason, "BROWNOUT") == 0) {
+    servoGap = BOOT_SERVO_GAP_AFTER_BROWNOUT_MS;
+  }
+  ok = arm.begin(servoGap) && ok;
 
   if (!ok) {
     Serial.println("WARNING, Motor or servo setup failed");
@@ -248,7 +268,10 @@ void setup() {
   BP32.enableVirtualDevice(false);              // ignore the touchpad-as-mouse device
   BP32.enableNewBluetoothConnections(true);
 
-  Serial.println("\nTakeoff rover ready.");
+  Serial.printf("\nTakeoff rover ready. Last reset: %s\n", telem.resetReason);
+  if (strcmp(telem.resetReason, "BROWNOUT") == 0) {
+    Serial.println("Last restart was a BROWNOUT: the 5 V supply dipped (servos + motors). Started the servos slowly.");
+  }
   Serial.printf("Drive directions: invert_left=%d invert_right=%d\n",
                 paramFlag(tune.invert_left), paramFlag(tune.invert_right));
   Serial.println("Pair the PS5 controller: hold Create + PS until the light bar blinks.");
