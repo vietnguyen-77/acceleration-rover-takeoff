@@ -3,6 +3,19 @@
 // compile settings for Takeoff Rover
 #include <Arduino.h>
 
+// Live tuning link
+//  0 = USB serial only. Bluetooth only, no Wi-Fi: use this for competition runs.
+//  1 = Wi-Fi: the rover makes its own network, and ROS 2 on the laptop tunes it
+//      through http://192.168.4.1/status and /cmd. USB serial works in both modes.
+#define TUNING_MODE 0
+#if TUNING_MODE != 0 && TUNING_MODE != 1
+#error "TUNING_MODE must be 0 (USB serial) or 1 (Wi-Fi)"
+#endif
+
+// Wi-Fi network the rover creates in mode 1
+#define WEB_AP_SSID "TakeoffTune"
+#define WEB_AP_PASS "12345678"   // 8+ characters
+
 // motor driver
 // channel A = OUT1/OUT2, channel B = OUT3, OUT4
 constexpr int PIN_ENA = 33;   // channel A speed (PWM)

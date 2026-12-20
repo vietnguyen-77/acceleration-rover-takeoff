@@ -1,13 +1,14 @@
 #include "telemetry.h"
 #include <esp_system.h>
+#include "tuning.h"
 
 Telemetry telem; 
 
 void formatStatus(char* buf, size_t size) {
   snprintf(buf, size,
-           "pad=%d armed=%d acc=%d L=%.2f R=%.2f "
+           "link=%s pad=%d armed=%d acc=%d L=%.2f R=%.2f "
            "base=%.1f elbow=%.1f claw=%.1f preset=%s heap=%lu reset=%s",
-           telem.connected, telem.armed, telem.accuracy, telem.left, telem.right,
+           tuningState(), telem.connected, telem.armed, telem.accuracy, telem.left, telem.right,
            telem.base, telem.elbow, telem.claw, telem.preset,
            (unsigned long)ESP.getFreeHeap(), telem.resetReason);
 }

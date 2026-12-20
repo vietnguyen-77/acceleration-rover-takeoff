@@ -5,6 +5,7 @@
 #include "drive.h"
 #include "arm.h"
 #include "telemetry.h"
+#include "tuning.h"
 Drive drive;
 Arm arm;
 ControllerPtr pad = nullptr;   // the paired controller, or nullptr if none
@@ -267,8 +268,9 @@ void setup() {
   BP32.setup(&onConnect, &onDisconnect);
   BP32.enableVirtualDevice(false);              // ignore the touchpad-as-mouse device
   BP32.enableNewBluetoothConnections(true);
+  startTuning();   // Wi-Fi link for ROS 2 (only when TUNING_MODE is 1)
 
-  Serial.printf("\nTakeoff rover ready. Last reset: %s\n", telem.resetReason);
+  Serial.printf("\nTakeoff rover ready. Last reset: %s. Tuning link: %s\n", telem.resetReason, tuningState());
   if (strcmp(telem.resetReason, "BROWNOUT") == 0) {
     Serial.println("Last restart was a BROWNOUT: the 5 V supply dipped (servos + motors). Started the servos slowly.");
   }
