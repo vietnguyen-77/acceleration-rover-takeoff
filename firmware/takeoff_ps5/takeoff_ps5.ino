@@ -4,7 +4,7 @@
 #include "controls.h"
 #include "drive.h"
 #include "arm.h"
-#include "telemtry.h"
+#include "telemetry.h"
 Drive drive;
 Arm arm;
 ControllerPtr pad = nullptr;   // the paired controller, or nullptr if none
@@ -222,7 +222,7 @@ void control(float dt, uint32_t now) {
   telem.claw = arm.claw();
   telem.preset = Arm::presetName(arm.activePreset());
 }
-}
+
 
 
 // collect typed characters until enter then run line as command
