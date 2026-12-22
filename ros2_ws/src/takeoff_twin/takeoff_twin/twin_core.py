@@ -76,3 +76,104 @@ def routine(t):
         s['preset'] = 'lift'
         s['elbow'] = 90 + 30 * min((t - 21) / 1.5, 1.0)
     return s
+
+# twin math, used by twin_bridge
+
+class JointMapper:
+    """Servo degrees from the rover -> URDF joint angles (radians) and jaw slide (metres)."""
+
+    def __init__(self, base_zero_deg=90.0, base_sign=1.0, base_ratio=0.5,
+                 elbow_zero_deg=90.0, elbow_sign=-1.0, elbow_ratio=0.5,
+                 claw_open_deg=150.0, claw_closed_deg=30.0, jaw_open=0.018):
+        self.base_zero_deg = base_zero_deg     # servo angle when the turntable faces forward
+        self.base_sign = base_sign             # -1 flips the direction
+        self.base_ratio = base_ratio           # 0.5 = 2:1 gears, joint turns half the servo angle
+        self.elbow_zero_deg = elbow_zero_deg   # servo angle when the arm is level
+        self.elbow_sign = elbow_sign           # -1: bigger servo angle lifts the arm
+        self.elbow_ratio = elbow_ratio
+        self.claw_open_deg = claw_open_deg     # same as the firmware's claw_open / claw_closed
+        self.claw_closed_deg = claw_closed_deg
+        self.jaw_open = jaw_open               # how far each jaw slides out when fully open
+
+    def base(self, deg):
+        return self.base_sign * self.base_ratio * math.radians(deg - self.base_zero_deg)
+
+    def elbow(self, deg):
+        return self.elbow_sign * self.elbow_ratio * math.radians(deg - self.elbow_zero_deg)
+
+    def jaw(self, deg):
+        # 0 = closed, 1 = open, then times jaw_open
+        span = self.claw_open_deg - self.claw_closed_deg
+        if abs(span) < 1e-6:
+            return 0.0
+        amount = (deg - self.claw_closed_deg) / span
+        if amount < 0.0:
+            amount = 0.0
+        if amount > 1.0:
+            amount = 1.0
+        return amount * self.jaw_open
+
+
+class OdomEstimator:
+    """Guesses where the rover should be from its wheel commands (a "ghost", no encoders)."""
+
+    def __init__(self, max_speed_mps=0.8, track_width_m=0.2458, turn_slip=0.7, deadband=0.05):
+        self.max_speed_mps = max_speed_mps   # rover speed at full command
+        self.track_width_m = track_width_m   # left to right wheel distance
+        self.turn_slip = turn_slip           # skid steer turns slower than the wheels suggest
+        self.deadband = deadband             # tiny commands don't move the rover
+        self.reset()
+
+    def reset(self):
+        self.x = 0.0
+        self.y = 0.0
+        self.yaw = 0.0
+
+    def wheel_speed(self, cmd):
+        # command -1..1 -> wheel speed in m/s
+        if cmd > 1.0:
+            cmd = 1.0
+        if cmd < -1.0:
+            cmd = -1.0
+        if abs(cmd) < self.deadband:
+            return 0.0
+        return cmd * self.max_speed_mps
+
+    def step(self, left_cmd, right_cmd, dt):
+        vl = self.wheel_speed(left_cmd)
+        vr = self.wheel_speed(right_cmd)
+        v = (vl + vr) / 2                                       # forward speed
+        w = (vr - vl) / self.track_width_m * self.turn_slip     # turning speed (rad/s)
+        turn = w * dt                                           # how much we turn this step
+        mid = self.yaw + turn / 2                               # heading halfway through the step
+        self.x += v * math.cos(mid) * dt
+        self.y += v * math.sin(mid) * dt
+        self.yaw += turn
+        # keep yaw in -pi..pi
+        if self.yaw > math.pi:
+            self.yaw -= 2 * math.pi
+        if self.yaw < -math.pi:
+            self.yaw += 2 * math.pi
+
+
+class JointSmoother:
+    """Glides shown joint angles toward the latest ones, so 10 Hz updates don't look jumpy."""
+
+    def __init__(self, time_constant_s=0.08):
+        self.tau = time_constant_s   # 0 = no smoothing
+        self.values = None
+
+    def step(self, targets, dt):
+        if self.values is None or self.tau <= 0:
+            self.values = list(targets)   # first time: jump straight there
+            return list(self.values)
+        blend = 1.0 - math.exp(-dt / self.tau)   # how much of the gap to close this step
+        for i in range(len(targets)):
+            gap = targets[i] - self.values[i]
+            self.values[i] += blend * gap
+        return list(self.values)
+
+
+def yaw_to_quaternion(yaw):
+    # rotation about z as (x, y, z, w)
+    return 0.0, 0.0, math.sin(yaw / 2), math.cos(yaw / 2)

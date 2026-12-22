@@ -32,6 +32,7 @@ setup(
         'console_scripts': [
             'web_bridge = takeoff_twin.web_bridge:main',
             'fake_rover = takeoff_twin.fake_rover:main',
+            'twin_bridge = takeoff_twin.twin_bridge:main',
         ],
     },
 )
