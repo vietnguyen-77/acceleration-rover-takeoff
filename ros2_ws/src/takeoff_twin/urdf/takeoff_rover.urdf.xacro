@@ -1,0 +1,146 @@
+<?xml version="1.0"?>
+<!-- rover model for RViz, meshes made from the team CAD (tools/cad_to_twin.py) -->
+<!-- meshes are already in metres and in their link's frame, so visuals load at origin 0 -->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="takeoff_rover">
+
+  <!-- where setup.py installs the STL files -->
+  <xacro:property name="meshes" value="package://takeoff_twin/meshes"/>
+
+  <!-- colours -->
+  <material name="blue"><color rgba="0.55 0.74 0.92 1"/></material>
+  <material name="black"><color rgba="0.10 0.10 0.10 1"/></material>
+  <material name="grey"><color rgba="0.78 0.78 0.80 1"/></material>
+  <material name="red"><color rgba="0.85 0.18 0.15 1"/></material>
+  <material name="metal"><color rgba="0.62 0.64 0.68 1"/></material>
+  <material name="white"><color rgba="0.93 0.92 0.88 1"/></material>
+
+  <!-- chassis, base_link = middle of the 4 wheel axles -->
+  <link name="base_link">
+    <visual>
+      <geometry><mesh filename="${meshes}/chassis.stl"/></geometry>
+      <material name="blue"/>
+    </visual>
+  </link>
+
+  <!-- wheels -->
+  <xacro:macro name="wheel" params="id x y">
+    <link name="wheel_${id}">
+      <visual>
+        <geometry><mesh filename="${meshes}/wheel_${id}.stl"/></geometry>
+        <material name="black"/>
+      </visual>
+    </link>
+    <joint name="wheel_${id}" type="continuous">
+      <parent link="base_link"/>
+      <child link="wheel_${id}"/>
+      <origin xyz="${x} ${y} 0" rpy="0 0 0"/>
+      <axis xyz="0 1 0"/>
+    </joint>
+  </xacro:macro>
+  <xacro:wheel id="fl" x="0.05385" y="0.12289"/>
+  <xacro:wheel id="fr" x="0.05385" y="-0.12289"/>
+  <xacro:wheel id="rl" x="-0.05385" y="0.12289"/>
+  <xacro:wheel id="rr" x="-0.05385" y="-0.12289"/>
+
+  <!-- turntable (base servo), pin + big gear + platform -->
+  <link name="turntable">
+    <visual>
+      <geometry><mesh filename="${meshes}/turntable.stl"/></geometry>
+      <material name="grey"/>
+    </visual>
+  </link>
+  <joint name="base_yaw" type="revolute">
+    <parent link="base_link"/>
+    <child link="turntable"/>
+    <origin xyz="0.045 0 0.0303" rpy="0 0 0"/>   <!-- on the tray floor at the pin -->
+    <axis xyz="0 0 1"/>
+    <limit lower="${-pi}" upper="${pi}" effort="1" velocity="6"/>
+  </joint>
+
+  <!-- upper arm (elbow servo) -->
+  <link name="upper_arm">
+    <visual>
+      <geometry><mesh filename="${meshes}/upper_arm.stl"/></geometry>
+      <material name="grey"/>
+    </visual>
+  </link>
+  <joint name="elbow_pitch" type="revolute">
+    <parent link="turntable"/>
+    <child link="upper_arm"/>
+    <origin xyz="0.0348 -0.0028 0.0653" rpy="0 0 0"/>   <!-- shoulder shaft holes -->
+    <axis xyz="0 1 0"/>
+    <limit lower="${-pi}" upper="${pi}" effort="1" velocity="6"/>
+  </joint>
+
+  <!-- servo gears, 2:1 so they spin twice as far the other way (mimic) -->
+  <link name="base_servo_gear">
+    <visual>
+      <geometry><mesh filename="${meshes}/base_servo_gear.stl"/></geometry>
+      <material name="white"/>
+    </visual>
+  </link>
+  <joint name="base_servo_gear" type="continuous">
+    <parent link="base_link"/>
+    <child link="base_servo_gear"/>
+    <origin xyz="-0.003 -0.031 0.0768" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <mimic joint="base_yaw" multiplier="-2" offset="0"/>
+  </joint>
+
+  <link name="shoulder_servo_gear">
+    <visual>
+      <geometry><mesh filename="${meshes}/shoulder_servo_gear.stl"/></geometry>
+      <material name="white"/>
+    </visual>
+  </link>
+  <joint name="shoulder_servo_gear" type="continuous">
+    <parent link="turntable"/>
+    <child link="shoulder_servo_gear"/>
+    <origin xyz="-0.0025 0 0.0652" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <mimic joint="elbow_pitch" multiplier="-2" offset="0"/>
+  </joint>
+
+  <!-- claw -->
+  <link name="claw">
+    <visual>
+      <origin xyz="0.012 0 -0.00575" rpy="0 0 0"/>   <!-- plate hangs under the arm hub -->
+      <geometry><mesh filename="${meshes}/claw.stl"/></geometry>
+      <material name="red"/>
+    </visual>
+  </link>
+  <joint name="claw_mount" type="fixed">
+    <parent link="upper_arm"/>
+    <child link="claw"/>
+    <origin xyz="0.0965 0 -0.019" rpy="0 0 0"/>
+  </joint>
+
+  <!-- jaws, slide sideways (metres), right one mirrors the left -->
+  <xacro:macro name="jaw" params="side">
+    <link name="jaw_${side}">
+      <visual>
+        <geometry><mesh filename="${meshes}/jaw_${side}.stl"/></geometry>
+        <material name="metal"/>
+      </visual>
+    </link>
+  </xacro:macro>
+  <xacro:jaw side="left"/>
+  <xacro:jaw side="right"/>
+
+  <joint name="jaw_left" type="prismatic">
+    <parent link="claw"/>
+    <child link="jaw_left"/>
+    <origin xyz="-0.010 0 -0.0155" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="0" upper="0.03" effort="1" velocity="0.2"/>
+  </joint>
+  <joint name="jaw_right" type="prismatic">
+    <parent link="claw"/>
+    <child link="jaw_right"/>
+    <origin xyz="-0.010 0 -0.0155" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-0.03" upper="0" effort="1" velocity="0.2"/>
+    <mimic joint="jaw_left" multiplier="-1" offset="0"/>
+  </joint>
+
+</robot>
