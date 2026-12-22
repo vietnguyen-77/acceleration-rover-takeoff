@@ -15,7 +15,7 @@ setup(
     zip_safe=True,
     maintainer='Viet Nguyen',
     maintainer_email='vietnguyen-77@users.noreply.github.com',
-    description='TODO: Package description',
+    description='ROS 2 link and live digital twin for the Takeoff rover',
     license='MIT',
     extras_require={
         'test': [
@@ -25,6 +25,7 @@ setup(
     entry_points={
         'console_scripts': [
             'web_bridge = takeoff_twin.web_bridge:main',
+            'fake_rover = takeoff_twin.fake_rover:main',
         ],
     },
 )
