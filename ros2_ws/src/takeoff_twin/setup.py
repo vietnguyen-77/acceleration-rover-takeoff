@@ -24,6 +24,7 @@ setup(
     },
     entry_points={
         'console_scripts': [
+            'web_bridge = takeoff_twin.web_bridge:main',
         ],
     },
 )
