@@ -25,21 +25,26 @@ class TwinBridge(Node):
     def __init__(self):
         super().__init__('twin_bridge')
 
-        # parameters (stage 15 moves these into config/twin.yaml)
-        self.declare_parameter('rate_hz', 30.0)          # how often the twin is redrawn
-        self.declare_parameter('stale_after_s', 0.6)     # no status this long -> freeze
-        self.declare_parameter('smoothing_s', 0.08)      # glide between updates
-        self.declare_parameter('max_speed_mps', 0.8)     # rover speed at full command
-        self.declare_parameter('turn_slip', 0.7)
-        rate = self.get_parameter('rate_hz').value
-        self.stale_after = self.get_parameter('stale_after_s').value
-        smoothing = self.get_parameter('smoothing_s').value
-        max_speed = self.get_parameter('max_speed_mps').value
-        turn_slip = self.get_parameter('turn_slip').value
+        # parameters, values come from config/twin.yaml
+        defaults = {
+            'rate_hz': 30.0, 'smoothing_s': 0.08, 'stale_after_s': 0.6,
+            'base_zero_deg': 90.0, 'base_sign': 1.0, 'base_ratio': 0.5,
+            'elbow_zero_deg': 90.0, 'elbow_sign': -1.0, 'elbow_ratio': 0.5,
+            'claw_open_deg': 150.0, 'claw_closed_deg': 30.0, 'jaw_open': 0.018,
+            'max_speed_mps': 0.8, 'track_width_m': 0.2458, 'turn_slip': 0.7,
+        }
+        p = {}   # name -> value
+        for name in defaults:
+            self.declare_parameter(name, defaults[name])
+            p[name] = self.get_parameter(name).value
+        rate = p['rate_hz']
+        self.stale_after = p['stale_after_s']
 
-        self.mapper = JointMapper()
-        self.smoother = JointSmoother(smoothing)
-        self.odom = OdomEstimator(max_speed_mps=max_speed, turn_slip=turn_slip)
+        self.mapper = JointMapper(p['base_zero_deg'], p['base_sign'], p['base_ratio'],
+                                  p['elbow_zero_deg'], p['elbow_sign'], p['elbow_ratio'],
+                                  p['claw_open_deg'], p['claw_closed_deg'], p['jaw_open'])
+        self.smoother = JointSmoother(p['smoothing_s'])
+        self.odom = OdomEstimator(p['max_speed_mps'], p['track_width_m'], p['turn_slip'])
 
         self.status = None        # last status dict
         self.last_rx = None       # when it came (seconds)

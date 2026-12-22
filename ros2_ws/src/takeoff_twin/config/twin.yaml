@@ -1,0 +1,25 @@
+# twin_bridge settings, edit then relaunch (no rebuild with --symlink-install)
+twin_bridge:
+  ros__parameters:
+    rate_hz: 30.0           # how often the twin is redrawn
+    smoothing_s: 0.08       # glide between rover updates, 0 = jump
+    stale_after_s: 0.6      # no status this long -> freeze and show NO DATA
+
+    # servo degrees -> joint angle
+    # zero = servo angle when the real arm matches the model (turntable forward, arm level)
+    # flip a sign if the model moves the wrong way
+    # ratio 0.5 = both stages are 2:1 geared, the joint turns half as far as the servo
+    base_zero_deg: 90.0
+    base_sign: 1.0
+    base_ratio: 0.5
+    elbow_zero_deg: 90.0
+    elbow_sign: -1.0
+    elbow_ratio: 0.5
+    claw_open_deg: 150.0    # same as the firmware's claw_open / claw_closed
+    claw_closed_deg: 30.0
+    jaw_open: 0.018         # how far each jaw slides out when open (m)
+
+    # ghost pose from wheel commands, no encoders so it's a guess
+    max_speed_mps: 0.8      # speed at full command, time the rover over 2 m
+    track_width_m: 0.2458   # left to right wheel distance (cad)
+    turn_slip: 0.7          # skid steer turns slower than the wheels say, tune by eye
