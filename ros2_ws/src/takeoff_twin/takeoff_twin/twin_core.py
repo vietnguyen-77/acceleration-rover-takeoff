@@ -177,3 +177,25 @@ class JointSmoother:
 def yaw_to_quaternion(yaw):
     # rotation about z as (x, y, z, w)
     return 0.0, 0.0, math.sin(yaw / 2), math.cos(yaw / 2)
+
+
+# tuner, one line of the dump list
+
+def parse_setting(line):
+    # 'max_speed=1.000  [0.10..1.00]  Top speed' -> ('max_speed', 1.0, 0.1, 1.0, 'Top speed')
+    if '=' not in line or '[' not in line:
+        return None
+    name, rest = line.strip().split('=', 1)
+    parts = rest.split(None, 2)   # value, [lo..hi], help
+    if len(parts) < 2:
+        return None
+    limits = parts[1].strip('[]').split('..')
+    if len(limits) != 2:
+        return None
+    help_text = ''
+    if len(parts) == 3:
+        help_text = parts[2]
+    try:
+        return name, float(parts[0]), float(limits[0]), float(limits[1]), help_text
+    except ValueError:
+        return None

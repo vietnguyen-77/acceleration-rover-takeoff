@@ -3,6 +3,7 @@
 Run it with:
     ros2 launch takeoff_twin twin.launch.py              # real rover, laptop on the TakeoffTune Wi-Fi
     ros2 launch takeoff_twin twin.launch.py fake:=true   # made-up data, no rover needed
+    ros2 launch takeoff_twin twin.launch.py tuner:=true  # plus the tuner window
 """
 import os
 
@@ -28,6 +29,7 @@ def generate_launch_description():
         DeclareLaunchArgument('fake', default_value='false', description='use the fake rover'),
         DeclareLaunchArgument('rover_url', default_value='http://192.168.4.1',
                               description="the rover's Wi-Fi address"),
+        DeclareLaunchArgument('tuner', default_value='false', description='open the tuner window'),
 
         # model + /tf from /joint_states
         Node(package='robot_state_publisher', executable='robot_state_publisher',
@@ -42,6 +44,10 @@ def generate_launch_description():
         Node(package='takeoff_twin', executable='web_bridge', output='screen',
              parameters=[{'base_url': LaunchConfiguration('rover_url')}],
              condition=UnlessCondition(fake)),
+
+        # sliders window for the rover's settings
+        Node(package='takeoff_twin', executable='tuner', output='screen',
+             condition=IfCondition(LaunchConfiguration('tuner'))),
 
         # 3D view
         Node(package='rviz2', executable='rviz2', arguments=['-d', rviz_file]),

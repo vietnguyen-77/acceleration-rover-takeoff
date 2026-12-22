@@ -1,7 +1,7 @@
-"""A pretend rover web server for testing on the laptop
+"""A pretend rover web server for testing on the laptop, no ESP32 needed. Plain Python, no ROS.
 
 It answers /status and /cmd like the firmware does (TUNING_MODE 1), with made-up values.
-  python3 fake_web_rover.py > serves http://localhost:8080
+  python3 fake_web_rover.py           -> serves http://localhost:8080
 Then, in another terminal:
   python3 web_link.py http://localhost:8080
 """
@@ -11,11 +11,20 @@ from urllib.parse import parse_qs, urlparse
 # a few settings so "name", "name=value" and "dump" have something to show
 settings = {'max_speed': 0.8, 'turn_rate': 0.6, 'deadzone': 55.0}
 
+# lowest value, highest value and description, same as params_table.h
+details = {
+    'max_speed': (0.10, 1.00, 'Top speed, normal mode'),
+    'turn_rate': (0.05, 1.00, 'Turn strength, normal mode'),
+    'deadzone': (0.0, 200.0, 'Stick deadzone (raw units out of 512)'),
+}
+
 
 def status_line():
     # same keys and order as formatStatus() in firmware/takeoff_ps5/telemetry.cpp
-    return ('link=wifi:192.168.4.1 pad=1 armed=1 acc=0 L=0.50 R=0.45 '
-            'base=90.0 elbow=120.0 claw=150.0 preset=none heap=171234 reset=power-on')
+    left = settings['max_speed']   # stick held fully forward
+    right = left * 0.9             # a bit slower, so it curves
+    return ('link=wifi:192.168.4.1 pad=1 armed=1 acc=0 L=%.2f R=%.2f '
+            'base=90.0 elbow=120.0 claw=150.0 preset=none heap=171234 reset=power-on' % (left, right))
 
 
 def run_command(text):
@@ -23,7 +32,8 @@ def run_command(text):
     if text == 'dump':
         lines = []
         for name in settings:
-            lines.append('%s=%.3f' % (name, settings[name]))
+            low, high, info = details[name]
+            lines.append('%s=%.3f  [%.2f..%.2f]  %s' % (name, settings[name], low, high, info))
         return lines
     if '=' in text:
         name, value = text.split('=', 1)
